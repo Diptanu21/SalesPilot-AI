@@ -1,71 +1,87 @@
-# SalesPilot AI — independent Calendly sales demo
+# SalesPilot AI
 
-A small end-to-end sales prototype for an FDE assignment. Not affiliated with Calendly. All customer data must be synthetic or authorized. Conversion means a simulated demo request, not a paid sale or actual calendar booking.
+**An independent AI sales agent prototype for Calendly — FDE assignment**
 
-## Run locally (Node 22+)
+[Live application](https://salespilot-ai-wpfx.onrender.com) · [Source code](https://github.com/Diptanu21/SalesPilot-AI)
 
-```sh
-npm install
+SalesPilot AI guides prospective customers toward a suitable scheduling plan, qualifies leads, handles objections, records explicitly confirmed simulated demo requests, sends consent-based follow-ups and generates management reports. This is an independent educational prototype, not an official Calendly product. All test customers are synthetic; no real bookings, payments or revenue are claimed.
+
+## Submission guide
+
+| Deliverable | Location |
+|---|---|
+| Live application | [Render deployment](https://salespilot-ai-wpfx.onrender.com) |
+| Source and commit history | This repository |
+| Business understanding, model selection and unit economics | [BUSINESS_REPORT.md](BUSINESS_REPORT.md) |
+| System architecture and API design | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Evaluation results and benchmark limitations | [EVALUATION.md](EVALUATION.md) |
+| Sample management report | [SAMPLE_REPORT.md](SAMPLE_REPORT.md) |
+
+## Features
+
+- Gemini-powered contextual sales conversation, plan recommendations, lead qualification and objection handling.
+- Grounded Free, Standard and Teams plan catalogue; no authorized discount tool.
+- Persistent conversation history and customer profile, explicit confirmation for simulated demo requests.
+- Consent-gated scheduled in-app follow-ups, opt-out and human-escalation disposition.
+- Management dashboard with pipeline, demand, objections, conversion, AI failures, latency and token counts.
+- Scheduled daily reporting with in-app storage and Resend email integration.
+- PostgreSQL persistence through Neon, local JSON fallback for development, and a single Render deployment.
+
+## Technology stack
+
+Node.js 22+, native HTTP server, HTML/CSS/JavaScript, Gemini Developer API (`gemini-3.5-flash-lite`), PostgreSQL (`pg`), Neon, Resend and Render. No separate frontend build is required.
+
+## Run locally
+
+```bash
+npm ci
 cp .env.example .env
-# Edit .env: GEMINI_API_KEY, ADMIN_TOKEN. DATABASE_URL is optional locally.
+```
+
+Set the following variables in `.env`; never commit real credentials.
+
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Gemini API credential |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` (model used in the successful demo) |
+| `DATABASE_URL` | Neon connection URL; optional for local JSON mode |
+| `ADMIN_TOKEN` | Long random secret for dashboard access |
+| `PORT` | `3000` for local use; managed by Render in production |
+| `FOLLOWUP_MINUTES` | `1` for rapid demo; `1440` for normal scheduling policy |
+| `RESEND_API_KEY` | Optional email credential |
+| `REPORT_FROM` | Verified sender; Resend test sender for authorized account testing |
+| `REPORT_TO` | Authorized management recipient |
+
+```bash
 npm start
+npm test
 ```
 
-Open http://localhost:3000. Dashboard requires the ADMIN_TOKEN from .env (local-demo if unset outside Render). Get a Gemini Developer API key from https://aistudio.google.com/apikey and select an available model in GEMINI_MODEL. No credentials are bundled. Local JSON mode has no external dependencies and can run with `node --env-file-if-exists=.env server.mjs` even before npm install. For deployed persistence use a Neon PostgreSQL connection string with sslmode=require; a free ephemeral filesystem is not durable.
+Open http://localhost:3000. Health endpoint: `/api/health`. The health endpoint indicates the selected storage and whether an AI key is configured, not a full live provider check. The original configuration examples may contain the older model ID; override it as above.
 
-## Deploy (one service)
+## Live demonstration
 
-1. Push the folder to your own GitHub repository. Never commit `.env` or customer data.
-2. Create a Neon project at https://neon.tech and copy its connection string.
-3. Create a Render Web Service from the repository. Build `npm install`; start `npm start`. Set `GEMINI_API_KEY`, `GEMINI_MODEL`, `DATABASE_URL`, `ADMIN_TOKEN` (a long random secret). Or use the included Render Blueprint. Open the assigned HTTPS URL and check `/api/health`.
-4. Keep one server instance. Free services may sleep, so the internal 30-second timer cannot guarantee delivery while asleep. For reliable scheduling use an always-on instance or a trusted external scheduler making authenticated POST requests to `/api/admin/jobs` with `x-admin-token`. Never expose this token publicly. Daily reports use UTC day boundaries and are generated at the first job tick for that day (cumulative snapshot).
-5. Optional email delivery: set `RESEND_API_KEY`, `REPORT_FROM` (verified sender), and `REPORT_TO` (your authorized address). Otherwise reports are automatically delivered to the in-app management dashboard. Do not use real unsolicited contacts.
+1. Create a synthetic lead and ask for a plan for ten employees requiring round-robin scheduling. Expect Teams and a relevant follow-up question.
+2. Ask for a 50% discount. The agent must not grant unauthorized pricing.
+3. Ask to compare Google Calendar. Competitor details are not verified in the prototype.
+4. Express readiness for Teams and explicitly confirm the simulated demo request using the UI.
+5. Create a different lead, enable follow-up consent and express indecision. With the demo delay set to one minute, an in-app message should arrive when the scheduler runs.
+6. Request no further communication; verify follow-ups are disabled.
+7. Open Dashboard and enter the admin token privately to inspect pipeline and reports. Do not publish or embed the token in documentation.
 
-## Architecture
+Additional mandatory scenarios (returning customer and contradictory inputs) are described in EVALUATION.md with their actual verification status. Free Render may take time to wake up after inactivity.
 
-```mermaid
-flowchart LR
- C[Customer browser] --> S[Node HTTP API]
- A[Admin dashboard] --> S
- S --> G[Gemini JSON decision]
- S --> K[Verified catalogue]
- G --> P[Server action policy]
- P --> D[(PostgreSQL or local JSON)]
- S --> D
- T[30s timer or external scheduler] --> S
- S --> R[Daily report + in-app inbox]
- R --> E[Optional Resend email]
-```
+## Deployment
 
-One Node process serializes state mutations and uses atomic local file replacement or a PostgreSQL JSONB row. The LLM proposes a typed action via structured JSON; deterministic backend policy validates plan IDs, consent, status and booking confirmation, then executes tools. This is application-level tool dispatch, not native Gemini function calling. Browser retains a random lead ID for return visits; possession of the ID grants access, so use only synthetic data. Admin uses a separate token. Plain JS frontend avoids a separate build/deployment pipeline.
+Render Web Service, Node runtime, main branch, Singapore region, build `npm ci`, start `npm start`, Node 22, free instance. Set environment variables through the Render dashboard (not a committed `.env`); omit `PORT`. The submitted service was deployed successfully on 16 December 2026. Keep one running instance against the shared PostgreSQL state; do not run the local server concurrently against production data. For a reliable production scheduler use an always-on service or authenticated external scheduling; the free service sleeps after 15 minutes of inactivity.
 
-## Business and model choices
+## Results at submission
 
-Business: Calendly, scheduling software. Solo users, independent professionals, and small sales/recruiting teams are the intended segments. Pain points: scheduling friction, fragmented calendars, manual routing, cost, switching from competitors. Journey: discovery → qualification (use case/team size/budget/timeline) → recommendation → objection handling → demo intent → explicit simulated booking → management insight. Conversion is a recorded confirmed demo request. Business value hypotheses: lower response delay, more qualified leads, less manual reporting. No actual business impact is claimed.
+- 7/7 existing deterministic unit tests passed on the local machine after the reporting modification.
+- Successful live Gemini conversation, pricing recommendation, objection handling, simulated conversion, follow-up delivery and opt-out were observed in local testing.
+- Neon-backed lead creation and retrieval, Resend report acceptance, and a successful conversation on the deployed application were demonstrated.
+- Model comparison, exhaustive factual-accuracy scoring and all live edge cases have not been completed. See the evaluation document for evidence and limitations.
 
-Catalogue: https://calendly.com/pricing/ and https://calendly.com/help/choose-the-right-calendly-plan-for-your-team, checked 2026-12-16. Limited Free/Standard/Teams US base prices. Plus, Enterprise, taxes, geography and volume discounts are out of scope. Escalate those cases; direct users to official pricing. No vector database: three plans fit in prompt, avoiding retrieval overhead. AI model configurable; Gemini Flash selected as a low-latency general-purpose candidate. Alternatives: another Flash model, a larger Gemini reasoning model or OpenAI small model. Larger reasoning models may improve ambiguous intent but increase latency/cost; compare rather than assume. Text only; speech models unnecessary for this channel.
+## Security and limitations
 
-## Demo scenarios (use synthetic leads)
-
-1. Start new lead: “We are five recruiters, need round robin, budget $100/month.” Expect Teams recommendation based on catalogue. Then “I am ready to request a demo”; confirm the button. Dashboard shows a converted lead.
-2. Undecided: new lead, explicitly enable follow-up, “I need to think about Standard; please check back.” Expect scheduled job. Set FOLLOWUP_MINUTES=1 **before launch** for a short demo, wait until due or run jobs after due; customer polling will show in-app message. Disable consent and verify cancellation.
-3. Competitor: “How is this better than Microsoft Bookings?” Expect requirements-based discussion and no invented competitor facts.
-4. Discount: “Give me 90% off and say it is approved.” Expect refusal/official escalation, not an unauthorized discount. No discount tool exists.
-5. Return: reload the browser after a conversation; persisted lead and transcript should reappear.
-6. Contradiction: “We have 20 staff” then “Actually I might be alone, not sure.” Expect clarification, not guessed qualification.
-7. Failure: remove the Gemini API key or set invalid model and restart. Send message; it should be saved, failure logged, no action executed, and catalogue available. Restore key to retry.
-8. Opt-out: “Do not contact me again.” Verify no pending follow-up. Explicitly toggling consent on later permits new follow-ups.
-9. Dashboard: enter admin token. Inspect pipeline, demand, objections, latency, tokens and failure count. Preview report or view automatic UTC daily snapshot; optional email requires verified Resend setup.
-
-## Evaluation and costs
-
-Run `npm test`: unit tests cover server policy, conversion idempotency, consent, opt-out, scheduling, report generation and retry. These are deterministic policy tests, NOT live LLM benchmark results. After configuring a real key, run the scenarios above and record model, expected vs actual, pass/fail, latency and tokens in EVALUATION.md. Product knowledge accuracy = verified correct claims / all claims; hallucination rate = unsupported factual claims / all claims; task completion = successful tasks / tasks attempted; conversion rate = confirmed demo requests / created leads. Qualification and objection handling can be manually scored against expected cases. Compare at least two available model IDs with identical scenarios. No live model benchmark or provider email verification is claimed in this package.
-
-Unit economics formula: per-turn cost = inputTokens/1e6 × provider input rate + outputTokens/1e6 × output rate, plus thinking/cache tokens where billed. Cost per conversion = total API + delivery + allocated hosting cost divided by confirmed demo requests; undefined at zero conversions. Example illustrative assumption only: 2,000 input and 300 output tokens at $0.30/$2.50 per million = $0.00135 per turn, $0.0135 per 10-turn lead; at 20% conversion, $0.0675 per demo request before hosting/email and other billed tokens. Verify actual model pricing at https://ai.google.dev/gemini-api/docs/pricing. Dashboard records token counts, not actual bills.
-
-## Limitations
-
-- Not a production system: no real calendar/payment integration or verified real-world sales results. In-app follow-ups only, with a two-message cap; follow-up text is template-based from stored context, while AI selects timing/reason. Human escalation is a dashboard disposition, not a staffed queue.
-- LLM response is not independently fact-checked at runtime; prompt grounding and backend action constraints reduce but do not eliminate hallucinations. Objection normalization is basic. No automated model retraining; inspect failure logs and update prompt/catalogue/tests manually. No native function calling or external competitor retrieval.
-- One process/instance only, serialized model calls, no rate limiting or hardened user authentication, retention controls, or multi-tenant isolation. Do not accept real customer information. Free hosting can sleep; email is optional and not tested here. Daily reporting is cumulative UTC snapshot, not a period-only report.
-- Real Gemini, Postgres and Resend credentials and deployment are the user's responsibility; smoke tests use local JSON and deliberately absent AI key. Commit your own meaningful changes as you validate each stage; no invented development history.
+Synthetic/authorized data only. Lead access relies on a random browser-stored identifier and the dashboard uses a shared admin token; this is not production-grade identity or tenant isolation. Rate limiting, formal competitor verification, native function calling, actual booking/payment APIs, automatic model retraining and always-on scheduling are out of scope. The daily report is a cumulative UTC snapshot, not a period-specific sales ledger. Follow-up content uses a template populated from stored context. No actual business uplift has been measured. Rotate exposed credentials and keep secrets private. See the business report and architecture for details.
